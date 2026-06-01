@@ -1,14 +1,11 @@
 name: Check In
 
-# ✅ 签到续期：运行此 workflow 可重置 7 天计时，保持 "Get Hot News" 正常运行
-# ✅ Renewal: Run this workflow to reset the 7-day timer and keep "Get Hot News" active
-#
-# 📌 操作方法 / How to use:
-#   1. 点击 "Run workflow" 按钮 / Click "Run workflow" button
-#   2. 每 7 天内至少运行一次 / Run at least once every 7 days
-
+# 触发方式：保留手动触发 + 可以加定时触发
 on:
   workflow_dispatch:
+  # 可选：加上定时触发，比如每5天自动运行一次
+  # schedule:
+  #   - cron: '0 0 */5 * *'
 
 jobs:
   del_runs:
@@ -26,3 +23,16 @@ jobs:
           keep_minimum_runs: 0
           delete_workflow_by_state_pattern: "ALL"
           delete_run_by_conclusion_pattern: "ALL"
+
+      # 👇 新增企业微信通知步骤（关键部分）
+      - name: 发送企业微信通知
+        if: always() # 无论任务成功/失败，都发通知
+        run: |
+          curl "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=${{ secrets.WECOM_WEBHOOK_KEY }}" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "msgtype": "markdown",
+              "markdown": {
+                "content": "### ✅ GitHub Actions 任务通知\n> 任务名称：Check In\n> 运行状态：'${{ job.status == 'success' && '✅ 成功' || '❌ 失败' }}'\n> 运行分支：${{ github.ref }}\n> 运行日志：[点击查看]('${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}')"
+              }
+            }'
